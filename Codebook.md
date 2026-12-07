@@ -3,6 +3,7 @@
 練習時碰到的「工具」整理。每段程式碼都可以直接複製執行。
 
 - [Python 小抄](#python-小抄)
+- [Greedy](#greedy)
 - [二分搜答案](#二分搜答案)
 - [Stack](#stack)
 - [DSU（Union-Find）](#dsuunion-find)
@@ -72,6 +73,42 @@ math.gcd(12, 18)       # 6
 math.lcm(4, 6)         # 12（Python 3.9+）
 
 # 9. 遞迴預設上限約 1000 層，深度可能到 1e5 時改用 stack 手寫
+```
+
+---
+
+## Greedy
+
+**什麼時候用**：每一步都能做「現在看起來最好」的選擇，而且說得出**為什麼這樣選不會吃虧**。說不出來的話，通常要改用 DP。
+
+**題目**：3947、2086
+
+**寫之前先問自己**：有兩種選擇時，哪一種「留給後面的空間」比較大？
+
+```python
+# 例：2086，倉鼠 H 左邊或右邊要有桶子，求最少桶子數
+# 由左往右掃，遇到還沒餵到的倉鼠，優先放右邊：
+# 左邊的桶子只能餵到這隻，右邊的還可能順便餵到下一隻（H.H 一個就夠）
+def minimum_buckets(hamsters):
+    s = list(hamsters)
+    n = len(s)
+    count = 0
+    for i in range(n):
+        if s[i] != "H":
+            continue
+        if i - 1 >= 0 and s[i - 1] == "B":       # 左邊已經有桶子
+            continue
+        if i + 1 < n and s[i + 1] == ".":        # 優先放右邊
+            s[i + 1] = "B"
+            count += 1
+        elif i - 1 >= 0 and s[i - 1] == ".":
+            s[i - 1] = "B"
+            count += 1
+        else:
+            return -1
+    return count
+
+print(minimum_buckets(".H.H."))    # 1
 ```
 
 ---
