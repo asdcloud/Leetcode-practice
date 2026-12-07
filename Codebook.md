@@ -1,0 +1,331 @@
+# Codebook（Python3）
+
+練習時碰到的「工具」整理。每段程式碼都可以直接複製執行。
+
+- [Python 小抄](#python-小抄)
+- [二分搜答案](#二分搜答案)
+- [Stack](#stack)
+- [DSU（Union-Find）](#dsuunion-find)
+- [建圖](#建圖)
+- [DFS](#dfs)
+- [拓撲排序（Kahn）](#拓撲排序kahn)
+- [一筆畫（Eulerian path，Hierholzer）](#一筆畫eulerian-pathhierholzer)
+
+---
+
+## Python 小抄
+
+C/C++ 寫習慣後，在 Python 容易踩的坑。
+
+```python
+# 1. = 不會複製，兩個名字指向同一個 list
+a = [1, 2, 3]
+b = a          # b 改了 a 也會跟著改
+b = a[:]       # 複製一層（一維 list 夠用）
+import copy
+b = copy.deepcopy([[1], [2]])   # 多層 list 要用 deepcopy；變數不要取名叫 copy
+
+# 2. 開二維 list：不能用 [[]] * n（n 格會共用同一個 list）
+graph = [[] for _ in range(5)]
+
+# 3. 字串不能修改，也沒有 append
+s = "abc"
+chars = list(s)        # 轉成 list 才能改
+chars[0] = "z"
+s = "".join(chars)     # "zbc"
+parts = []             # 迴圈裡要一直接字串：先收集進 list，最後 join
+for c in "hi":
+    parts.append(c.upper())
+s = "".join(parts)     # "HI"
+
+# 4. 字元和數字互轉（C 的 c - 'a'）
+ord("b") - ord("a")    # 1
+chr(ord("a") + 2)      # "c"
+
+# 5. 運算子
+7 / 2      # 3.5（一定是浮點數）
+7 // 2     # 3  （整數除法，往負無限大取整）
+2 ** 10    # 1024（次方；^ 是 XOR）
+p, k = 7, 2
+(p + k - 1) // k   # 4，向上取整 ceil(p / k)，不經過浮點數
+
+# 6. dict / defaultdict
+d = {"a": 1}
+"a" in d               # 檢查 key 在不在
+for key, val in d.items():
+    pass
+from collections import defaultdict
+cnt = defaultdict(int)     # 沒出現過的 key 自動當 0
+cnt["x"] += 1
+groups = defaultdict(list) # 沒出現過的 key 自動給 []
+groups["g"].append(1)
+
+# 7. 佇列：用 deque，不要用 list.pop(0)（那是 O(n)）
+from collections import deque
+q = deque([1, 2])
+q.append(3)            # 從尾巴放
+q.popleft()            # 從頭拿，O(1)
+
+# 8. 最小公倍數 / 最大公因數
+import math
+math.gcd(12, 18)       # 6
+math.lcm(4, 6)         # 12（Python 3.9+）
+
+# 9. 遞迴預設上限約 1000 層，深度可能到 1e5 時改用 stack 手寫
+```
+
+---
+
+## 二分搜答案
+
+**什麼時候用**：答案有單調性，例如「速度 k 吃得完，那更快一定也吃得完」。這時可以不用一個一個試，每次砍掉一半範圍。
+
+**題目**：875、1201
+
+```python
+def binary_search_answer(lo, hi, ok):
+    # 找 [lo, hi] 中最小的 x 使 ok(x) 為 True（前提：ok(hi) 一定是 True）
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if ok(mid):
+            hi = mid          # mid 可以，答案在 [lo, mid]
+        else:
+            lo = mid + 1      # mid 不行，答案在 [mid+1, hi]；一定要 +1，不然會卡住
+    return lo
+
+# 例：875 Koko，最小的速度使得 h 小時內吃得完
+piles, h = [3, 6, 7, 11], 8
+hours = lambda k: sum((p + k - 1) // k for p in piles)
+print(binary_search_answer(1, max(piles), lambda k: hours(k) <= h))   # 4
+```
+
+**檢查清單**
+- 下界要合法（875 的速度最小是 1，從 0 開始會除以 0）。
+- `lo = mid + 1` 的 `+1` 不能漏，否則 `lo`、`hi` 相鄰時會無限迴圈（1201 的 TLE 就是這個）。
+- 結束條件是 `lo == hi`，不是 `lo == hi + 1`。
+
+---
+
+## Stack
+
+**什麼時候用**：只關心「最近的那一個」，而且「刪掉最近的之後，前一個變成最近的」。例如消除相鄰的字元、括號配對。
+
+**題目**：3561
+
+```python
+stack = []
+stack.append(1)    # push
+stack.append(2)
+stack[-1]          # top：看最上面（空的時候會報錯，先檢查 if stack:）
+stack.pop()        # pop：拿走最上面
+
+# 例：3561，刪掉字母表上相鄰的兩個字元
+def resulting_string(s):
+    stack = []                       # stack[-1] = 左邊最近、還活著的字元
+    for c in s:
+        if stack and abs(ord(c) - ord(stack[-1])) in (1, 25):
+            stack.pop()              # 跟左邊鄰居一起刪掉
+        else:
+            stack.append(c)
+    return "".join(stack)
+
+print(resulting_string("aabab"))     # "a"
+```
+
+---
+
+## DSU（Union-Find）
+
+**什麼時候用**：把東西分組、合併組，問「兩個東西是不是同一組」。
+
+**題目**：1202、2076
+
+```python
+class DSU:
+    def __init__(self, n):
+        self.parent = list(range(n))     # 一開始每個人自己一組，自己就是根
+
+    def find(self, x):
+        while self.parent[x] != x:
+            self.parent[x] = self.parent[self.parent[x]]   # 路徑壓縮：順便讓 x 跳到祖父
+            x = self.parent[x]
+        return x
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.parent[ra] = rb
+
+# 列出每一組有誰（1202）
+dsu = DSU(5)
+dsu.union(0, 3)
+dsu.union(1, 2)
+groups = {}
+for i in range(5):
+    groups.setdefault(dsu.find(i), []).append(i)
+print(list(groups.values()))     # [[0, 3], [1, 2], [4]]
+```
+
+**合併後想反悔（2076）**：路徑壓縮會改到很多格，只改回一格是不夠的。合併前先備份整個 `parent`，要反悔時換回去：
+
+```python
+dsu = DSU(3)
+backup = dsu.parent[:]          # 一定要 [:]，不然只是同一個 list 換個名字
+dsu.union(0, 1)
+dsu.parent = backup             # 換回合併前的樣子
+print(dsu.find(0) == dsu.find(1))   # False
+```
+
+---
+
+## 建圖
+
+**鄰接串列**：`graph[u]` 存 u 指向的節點。
+
+```python
+# 節點是 0 ~ n-1
+n = 4
+edges = [(0, 1), (0, 2), (2, 3)]     # (u, v) 代表 u → v
+graph = [[] for _ in range(n)]
+indeg = [0] * n                      # in-degree：幾條邊指進來
+for u, v in edges:
+    graph[u].append(v)
+    indeg[v] += 1
+    # 無向圖的話再加一行 graph[v].append(u)
+
+# 節點值很大（例如到 1e9）或不是數字：改用 dict
+from collections import defaultdict
+graph2 = defaultdict(list)
+for u, v in [(10**9, 5), (5, 7)]:
+    graph2[u].append(v)
+```
+
+**方向**：題目說「j 要在 i 前面」，邊就是 `j → i`。
+
+---
+
+## DFS
+
+**什麼時候用**：走遍圖上所有能到的點、找連通塊，或是「一路走到底，卡住再退回上一個點」。
+
+**遞迴版**：最好寫，但 Python 預設約 1000 層就會 `RecursionError`。
+
+```python
+graph = [[1, 2], [3], [3], []]       # 0→1, 0→2, 1→3, 2→3
+visited = [False] * 4
+order = []
+
+def dfs(u):
+    visited[u] = True
+    order.append(u)
+    for v in graph[u]:
+        if not visited[v]:
+            dfs(v)
+
+dfs(0)
+print(order)     # [0, 1, 3, 2]
+```
+
+**stack 版**：用 stack 手動模擬遞迴，深度再大也不會爆。
+
+```python
+graph = [[1, 2], [3], [3], []]
+visited = [False] * 4
+order = []
+stack = [0]
+while stack:
+    u = stack.pop()
+    if visited[u]:
+        continue                     # 同一個點可能被 push 很多次，第一次拿出來才處理
+    visited[u] = True
+    order.append(u)
+    for v in reversed(graph[u]):     # 反著 push，拿出來的順序才會跟遞迴版一樣
+        if not visited[v]:
+            stack.append(v)
+print(order)     # [0, 1, 3, 2]
+```
+
+---
+
+## 拓撲排序（Kahn）
+
+**什麼時候用**：有一堆「A 要在 B 前面」的規則，要排出一個合法順序，或是判斷有沒有環（有環就排不出來）。
+
+**題目**：1203
+
+**想法**
+1. 讀規則建圖，算每個點的 in-degree（前面還有幾個人要先排）。
+2. in-degree 是 0 的點沒人卡住，全部丟進佇列。
+3. 從佇列拿一個點排進答案，把它指向的點 in-degree 減 1；減到 0 的丟進佇列。
+4. 最後排出來的數量少於點數，代表有環。
+
+```python
+from collections import deque
+
+def topo_sort(nodes, graph, indeg):
+    # 有環回傳 None；注意 indeg 會被改掉，之後還要用就先傳 indeg[:]
+    q = deque(x for x in nodes if indeg[x] == 0)
+    order = []
+    while q:
+        u = q.popleft()
+        order.append(u)
+        for v in graph[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    if len(order) < len(nodes):
+        return None
+    return order
+
+graph = [[1, 2], [3], [3], [4], []]   # 0→1, 0→2, 1→3, 2→3, 3→4
+indeg = [0, 1, 1, 2, 1]
+print(topo_sort(range(5), graph, indeg))   # [0, 1, 2, 3, 4]
+```
+
+**1203 的變化**：分成兩層，先排「組」，再排「每組裡面的物品」。`nodes` 參數讓你可以只排某個子集合。
+
+---
+
+## 一筆畫（Eulerian path，Hierholzer）
+
+**什麼時候用**：每條邊都要剛好走一次（一筆畫）。
+
+**題目**：2097
+
+**想法**
+- 起點：out-degree = in-degree + 1 的點。沒有的話（繞一圈回到原點），隨便挑一個有邊的點。
+- 終點不用找：DFS 走到卡住的第一個點就是終點。
+- 一路走、走過的邊刪掉；卡住時把這個點記進 path，退回上一個點繼續走。沒走到的邊會自己變成「插進去的圈」。
+- path 是從終點往回記的，最後要反轉。
+
+```python
+from collections import defaultdict
+
+def euler_path(edges):
+    graph = defaultdict(list)
+    out_deg = defaultdict(int)
+    in_deg = defaultdict(int)
+    for a, b in edges:
+        graph[a].append(b)
+        out_deg[a] += 1
+        in_deg[b] += 1
+
+    start = edges[0][0]
+    for node in out_deg:
+        if out_deg[node] - in_deg[node] == 1:
+            start = node
+            break
+
+    stack = [start]                  # stack 最上面 = 目前所在的點
+    path = []
+    while stack:
+        u = stack[-1]
+        if graph[u]:
+            stack.append(graph[u].pop())   # 還有出邊：走過去，pop 掉 = 刪掉這條邊
+        else:
+            path.append(stack.pop())       # 卡住了：記下來，退回上一個點
+    path.reverse()
+    return path                      # 節點順序；要邊的話，相鄰兩個組成一對
+
+print(euler_path([[1, 2], [1, 3], [2, 1]]))   # [1, 2, 1, 3]
+```
