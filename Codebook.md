@@ -3,6 +3,7 @@
 練習時碰到的「工具」整理。每段程式碼都可以直接複製執行。
 
 - [Python 小抄](#python-小抄)
+- [前綴和（Prefix Sum）](#前綴和prefix-sum)
 - [Greedy](#greedy)
 - [二分搜答案](#二分搜答案)
 - [Stack](#stack)
@@ -50,30 +51,83 @@ chr(ord("a") + 2)      # "c"
 p, k = 7, 2
 (p + k - 1) // k   # 4，向上取整 ceil(p / k)，不經過浮點數
 
-# 6. dict / defaultdict
-d = {"a": 1}
+# 6. dict / defaultdict：key → value 的對照表，查詢 O(1)
+d = {}                 # 空 dict
+d["a"] = 1             # 新增；key 已存在就是覆蓋
+d = {"a": 1, "b": 2}   # 直接寫內容
+d["a"]                 # 1；key 不存在會 KeyError
+d.get("z", 0)          # key 不存在時回傳預設值 0，不報錯
 "a" in d               # 檢查 key 在不在
-for key, val in d.items():
+del d["b"]             # 刪除
+for key, val in d.items():   # 只要 key：for key in d；只要 value：d.values()
     pass
+d = dict(zip([1, 2], [100, 200]))   # 兩個 list 配對成 dict（1357）：{1: 100, 2: 200}
+cnt = {}
+for c in "hello":
+    cnt[c] = cnt.get(c, 0) + 1      # 計數：{'h': 1, 'e': 1, 'l': 2, 'o': 1}
 from collections import defaultdict
 cnt = defaultdict(int)     # 沒出現過的 key 自動當 0
 cnt["x"] += 1
 groups = defaultdict(list) # 沒出現過的 key 自動給 []
 groups["g"].append(1)
 
-# 7. 佇列：用 deque，不要用 list.pop(0)（那是 O(n)）
+# 7. set：不重複、沒有順序，查「在不在」是 O(1)（list 的 in 是 O(n)）
+st = set()             # 空 set 只能這樣寫，{} 是空的 dict
+st.add("a")
+"a" in st              # True
+st.discard("a")        # 刪除，不存在也不會報錯（remove 會報錯）
+{1, 2, 3} | {2, 4}     # 聯集 {1, 2, 3, 4}；& 交集；- 差集
+pairs = {("t", "7")}   # 可以放 tuple，不能放 list（list 可修改 → unhashable）
+("t", "7") in pairs    # True
+can = defaultdict(set) # dict 的 value 是 set：一個 key 對應好幾個值（2301）
+can["t"].add("7")
+can["t"].add("8")
+"8" in can["t"]        # True；注意：查不存在的 key 會順便把它建出來
+
+# 8. 佇列：用 deque，不要用 list.pop(0)（那是 O(n)）
 from collections import deque
 q = deque([1, 2])
 q.append(3)            # 從尾巴放
 q.popleft()            # 從頭拿，O(1)
 
-# 8. 最小公倍數 / 最大公因數
+# 9. 最小公倍數 / 最大公因數
 import math
 math.gcd(12, 18)       # 6
 math.lcm(4, 6)         # 12（Python 3.9+）
 
-# 9. 遞迴預設上限約 1000 層，深度可能到 1e5 時改用 stack 手寫
+# 10. 遞迴預設上限約 1000 層，深度可能到 1e5 時改用 stack 手寫
 ```
+
+---
+
+## 前綴和（Prefix Sum）
+
+**什麼時候用**：要反覆算「某一段的總和」。每次重新加一遍是 O(n)，全部算完就是 O(n²)；先算好前綴和，之後每段都是 O(1)。
+
+**題目**：2256
+
+```python
+nums = [2, 5, 3, 9, 5, 3]
+
+# 寫法 1：只需要「前面 / 後面」兩段 → 邊走邊累加
+total = sum(nums)
+left = 0
+for i in range(len(nums)):
+    left += nums[i]          # nums[0..i] 的總和
+    right = total - left     # nums[i+1..] 的總和
+print(left, right)           # 27 0
+
+# 寫法 2：要任意一段 [l, r] 的總和 → 先建前綴和陣列
+prefix = [0] * (len(nums) + 1)          # prefix[k] = 前 k 個的總和，prefix[0] = 0
+for i, x in enumerate(nums):
+    prefix[i + 1] = prefix[i] + x
+l, r = 1, 3
+print(prefix[r + 1] - prefix[l])        # nums[1] + nums[2] + nums[3] = 17
+```
+
+**檢查清單**
+- 前綴和陣列多開一格（長度 n+1），`prefix[0] = 0`，區間 `[l, r]` 才能統一寫成 `prefix[r+1] - prefix[l]`。
+- 算平均時注意分母可能是 0（2256 的「後面 0 個」要特判）。
 
 ---
 
