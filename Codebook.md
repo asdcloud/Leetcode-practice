@@ -129,6 +129,37 @@ print(prefix[r + 1] - prefix[l])        # nums[1] + nums[2] + nums[3] = 17
 - 前綴和陣列多開一格（長度 n+1），`prefix[0] = 0`，區間 `[l, r]` 才能統一寫成 `prefix[r+1] - prefix[l]`。
 - 算平均時注意分母可能是 0（2256 的「後面 0 個」要特判）。
 
+**延伸：前後綴分解**（3983）
+
+「選一個位置 i 做特別處理，左邊、右邊各自照規則」的題目：先從左邊跑一次存成 `pre[]`、從右邊跑一次存成 `suf[]`，再對每個 i 用 `pre[i]` 和 `suf[i+1]` O(1) 判斷。
+不要讓左右兩邊同時往中間推，那樣「特別處理的位置」會被固定在相遇的地方，沒辦法試其他位置。
+
+```python
+# 例：3983，s 最多換一個字元，能不能變成 t 的子序列
+def can_make_subsequence(s, t):
+    n, m = len(s), len(t)
+    pre = [0] * (n + 1)          # pre[i]：s[:i] 從左邊貪心配完後，t 下一個可用位置（配不完 = m+1）
+    j = 0
+    for i in range(n):
+        while j < m and t[j] != s[i]:
+            j += 1
+        pre[i + 1] = j + 1 if j < m else m + 1
+        j += 1
+    suf = [0] * (n + 1)          # suf[i]：s[i:] 從右邊貪心配完後，用到的最左位置（配不完 = -1）
+    suf[n] = m
+    j = m - 1
+    for i in range(n - 1, -1, -1):
+        while j >= 0 and t[j] != s[i]:
+            j -= 1
+        suf[i] = j if j >= 0 else -1
+        j -= 1
+    if pre[n] <= m:
+        return True
+    return any(pre[i] < suf[i + 1] for i in range(n))   # 中間留得下一格給換掉的 s[i]
+
+print(can_make_subsequence("aa", "ba"))    # True
+```
+
 ---
 
 ## Greedy
