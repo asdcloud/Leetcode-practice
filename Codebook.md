@@ -132,10 +132,36 @@ print(prefix[r + 1] - prefix[l])        # nums[1] + nums[2] + nums[3] = 17
 - 前綴和陣列多開一格（長度 n+1），`prefix[0] = 0`，區間 `[l, r]` 才能統一寫成 `prefix[r+1] - prefix[l]`。
 - 算平均時注意分母可能是 0（2256 的「後面 0 個」要特判）。
 
-**延伸：前後綴分解**（3983）
+**延伸：前後綴分解**（3983、3738）
 
 「選一個位置 i 做特別處理，左邊、右邊各自照規則」的題目：先從左邊跑一次存成 `pre[]`、從右邊跑一次存成 `suf[]`，再對每個 i 用 `pre[i]` 和 `suf[i+1]` O(1) 判斷。
 不要讓左右兩邊同時往中間推，那樣「特別處理的位置」會被固定在相遇的地方，沒辦法試其他位置。
+也不要只在「斷掉的地方」試：要換的可能是斷點前面那個（3738 的 `[1,2,5,3,4]` 要換的是 5，不是 3），每個 i 都試最保險。
+
+```python
+# 例：3738，最多換一個數字，最長的非遞減子陣列
+def longest_subarray(nums):
+    n = len(nums)
+    left = [1] * n               # left[i]：以 i 結尾的非遞減長度
+    for i in range(1, n):
+        if nums[i] >= nums[i - 1]:
+            left[i] = left[i - 1] + 1
+    right = [1] * n              # right[i]：以 i 開頭的非遞減長度
+    for i in range(n - 2, -1, -1):
+        if nums[i] <= nums[i + 1]:
+            right[i] = right[i + 1] + 1
+    ans = max(left)
+    for i in range(n):           # 換掉 nums[i]
+        if i > 0:
+            ans = max(ans, left[i - 1] + 1)
+        if i < n - 1:
+            ans = max(ans, right[i + 1] + 1)
+        if 0 < i < n - 1 and nums[i - 1] <= nums[i + 1]:
+            ans = max(ans, left[i - 1] + 1 + right[i + 1])
+    return ans
+
+print(longest_subarray([1, 2, 5, 3, 4]))    # 5
+```
 
 ```python
 # 例：3983，s 最多換一個字元，能不能變成 t 的子序列
