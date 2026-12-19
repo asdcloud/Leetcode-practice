@@ -5,6 +5,7 @@
 - [Python 小抄](#python-小抄)
 - [前綴和（Prefix Sum）](#前綴和prefix-sum)
 - [Greedy](#greedy)
+- [DP：切段（Partition DP）](#dp切段partition-dp)
 - [二分搜答案](#二分搜答案)
 - [Stack](#stack)
 - [DSU（Union-Find）](#dsuunion-find)
@@ -132,11 +133,12 @@ print(prefix[r + 1] - prefix[l])        # nums[1] + nums[2] + nums[3] = 17
 - 前綴和陣列多開一格（長度 n+1），`prefix[0] = 0`，區間 `[l, r]` 才能統一寫成 `prefix[r+1] - prefix[l]`。
 - 算平均時注意分母可能是 0（2256 的「後面 0 個」要特判）。
 
-**延伸：前後綴分解**（3983、3738）
+**延伸：前後綴分解**（3983、3738、3872）
 
 「選一個位置 i 做特別處理，左邊、右邊各自照規則」的題目：先從左邊跑一次存成 `pre[]`、從右邊跑一次存成 `suf[]`，再對每個 i 用 `pre[i]` 和 `suf[i+1]` O(1) 判斷。
 不要讓左右兩邊同時往中間推，那樣「特別處理的位置」會被固定在相遇的地方，沒辦法試其他位置。
 也不要只在「斷掉的地方」試：要換的可能是斷點前面那個（3738 的 `[1,2,5,3,4]` 要換的是 5，不是 3），每個 i 都試最保險。
+3872（等差）跟 3738 同一套，但「左右兩段接起來」的條件比較嚴：換成正中間的值，公差 `d = (nums[i+1]-nums[i-1]) // 2`，差必須是偶數，而且左段、右段**自己的公差也要剛好是 d** 才能整段接上，不然只能接 3 個。
 
 ```python
 # 例：3738，最多換一個數字，最長的非遞減子陣列
@@ -223,6 +225,41 @@ def minimum_buckets(hamsters):
     return count
 
 print(minimum_buckets(".H.H."))    # 1
+```
+
+---
+
+## DP：切段（Partition DP）
+
+**什麼時候用**：把陣列切成好幾段**連續**的子陣列，每一段有個花費，求總花費最小（或最大）。
+
+**題目**：3500
+
+**套路**：`dp[j]` = 前 j 個元素（`nums[0..j-1]`）切完的最佳結果。枚舉「最後一段從哪裡開始」`l`，最後一段就是 `nums[l..j-1]`：
+`dp[j] = min(dp[l] + 這一段的花費)`，`l` 從 0 到 j-1。一段的花費用前綴和 O(1) 算，整體 O(n²)，n ≤ 1000～3000 都可以。
+
+**花費跟「第幾段」有關時**（3500 的 `k * i`）：不要多開一維記「已經切了幾段」（會變 O(n³)）。把 `i * (第 i 段的 cost 和)` 加總拆開：
+`1*C1 + 2*C2 + 3*C3 = (C1 + C2 + C3) + (C2 + C3) + (C3)`
+也就是**每一段的開頭 l 都付一次「從 l 到最後」的 cost 總和**，這樣每段的花費只跟自己的 l、r 有關。
+
+```python
+# 例：3500，第 i 段 nums[l..r] 的花費 = (nums[0]+...+nums[r] + k*i) * (cost[l]+...+cost[r])
+def minimum_cost(nums, cost, k):
+    n = len(nums)
+    preN = [0] * (n + 1)
+    preC = [0] * (n + 1)
+    for i in range(n):
+        preN[i + 1] = preN[i] + nums[i]
+        preC[i + 1] = preC[i] + cost[i]
+    dp = [float("inf")] * (n + 1)
+    dp[0] = 0                                  # 什麼都還沒切，花費 0
+    for j in range(1, n + 1):
+        for l in range(j):                     # 最後一段是 nums[l..j-1]
+            seg = preN[j] * (preC[j] - preC[l]) + k * (preC[n] - preC[l])
+            dp[j] = min(dp[j], dp[l] + seg)
+    return dp[n]
+
+print(minimum_cost([3, 1, 4], [4, 6, 6], 1))    # 110
 ```
 
 ---
